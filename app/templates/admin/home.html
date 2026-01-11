@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}系统仪表盘 - s3cMessenger{% end %}
+
+{% block content %}
+<div class="content-wrapper">
+    <!-- Content Header (Page header) -->
+    <section class="content-header">
+        <div class="container-fluid">
+            <div class="row mb-2">
+                <div class="col-sm-6">
+                    <h1>系统仪表盘</h1>
+                </div>
+                <div class="col-sm-6">
+                    <ol class="breadcrumb float-sm-right">
+                        <li class="breadcrumb-item"><a href="/admin">管理员</a></li>
+                        <li class="breadcrumb-item active">系统仪表盘</li>
+                    </ol>
+                </div>
+            </div>
+        </div><!-- /.container-fluid -->
+    </section>
+
+    <!-- Main content -->
+    <section class="content">
+        <div class="container-fluid">
+<!-- Welcome Message -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">欢迎，管理员</h3>
+    </div>
+    <div class="card-body">
+        <p>能以忠贞酬重任。</p>
+        <div class="row mt-4">
+            <div class="col-md-3 col-sm-6">
+                <div class="info-box">
+                    <span class="info-box-icon bg-primary"><i class="fa fa-users"></i></span>
+                    <div class="info-box-content">
+                        <span class="info-box-text">总用户</span>
+                        <span class="info-box-number">{{ total_users }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="info-box">
+                    <span class="info-box-icon bg-success"><i class="fa fa-envelope"></i></span>
+                    <div class="info-box-content">
+                        <span class="info-box-text">总邮件</span>
+                        <span class="info-box-number">{{ total_emails }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="info-box">
+                    <span class="info-box-icon bg-warning"><i class="fa fa-exclamation-triangle"></i></span>
+                    <div class="info-box-content">
+                        <span class="info-box-text">标记垃圾邮件</span>
+                        <span class="info-box-number">{{ total_spam }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="info-box">
+                    <span class="info-box-icon bg-danger"><i class="fa fa-shield"></i></span>
+                    <div class="info-box-content">
+                        <span class="info-box-text">安全防护记录</span>
+                        <span class="info-box-number">{{ total_alerts }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">最近活动</h3>
+        <div class="card-tools">
+            <a href="/admin/logs" class="btn btn-tool">
+                <i class="fa fa-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>IP Address</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_logs %}
+                    <tr>
+                        <td>{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <td>{{ log.username }}</td>
+                        <td>{{ log.action }}</td>
+                        <td>{{ log.ip_address }}</td>
+                    </tr>
+                    {% end %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+        </div><!-- /.container-fluid -->
+    </section>
+    <!-- /.content -->
+</div>
+{% end %}

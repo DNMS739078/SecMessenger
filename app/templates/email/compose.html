@@ -1,0 +1,324 @@
+{% extends "../base.html" %}
+
+{% block title %}{{ '编辑草稿' if draft_id else '撰写邮件' }} - s3cMessenger{% end %}
+
+{% block head %}
+    <style>
+        .compose-form textarea {
+            resize: vertical;
+            min-height: 200px;
+        }
+        .attachments-list {
+            margin-top: 1rem;
+        }
+        .attachment-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            padding: 0.5rem;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+        }
+        .attachment-item i {
+            margin-right: 0.5rem;
+            color: #6c757d;
+        }
+        .attachment-item .filename {
+            flex-grow: 1;
+        }
+        .attachment-item .size {
+            margin-right: 1rem;
+            font-size: 0.875rem;
+            color: #6c757d;
+        }
+    </style>
+{% end %}
+
+{% block content %}
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">{{ '编辑草稿' if draft_id else '撰写邮件' }}</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <div class="btn-group me-2">
+                <button type="button" class="btn btn-secondary" id="save-draft">
+                    <i class="fa fa-save"></i> 保存草稿
+                </button>
+            </div>
+            <div class="btn-group">
+                <button type="submit" form="compose-form" class="btn btn-primary">
+                    <i class="fa fa-paper-plane"></i> 发送
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-danger" role="alert">
+            {{ error }}
+        </div>
+    {% end %}
+    
+    {% if success %}
+        <div class="alert alert-success" role="alert">
+            {{ success }}
+        </div>
+    {% end %}
+
+    <form id="compose-form" method="post" action="/email/compose" enctype="multipart/form-data">
+        {% module xsrf_form_html() %}
+        
+        {% if draft_id %}
+            <input type="hidden" name="draft_id" value="{{ draft_id }}">
+        {% end %}
+        
+        <div class="row">
+            <div class="col-md-8">
+                <!-- Recipients -->
+                <div class="mb-3">
+                    <label for="recipient" class="form-label">收件人</label>
+                    <div class="input-group">
+                        <input type="email" class="form-control" id="recipient" name="recipient" placeholder="请输入收件人邮箱，多个邮箱用逗号分隔" required autofocus value="{{ email.recipient if email else '' }}">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#contactsModal">
+                            <i class="fa fa-address-book"></i> 从联系人选择
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Contacts Modal -->
+                <div class="modal fade" id="contactsModal" tabindex="-1" aria-labelledby="contactsModalLabel" aria-hidden="true">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="contactsModalLabel">选择联系人</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <input type="text" class="form-control" id="contactSearch" placeholder="搜索联系人">
+                                </div>
+                                <div id="contactsList" class="list-group">
+                                    <!-- Contacts will be loaded here via AJAX -->
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                                <button type="button" class="btn btn-primary" id="addSelectedContacts">添加选中联系人</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Subject -->
+                <div class="mb-3">
+                    <label for="subject" class="form-label">主题</label>
+                    <input type="text" class="form-control" id="subject" name="subject" placeholder="邮件主题" value="{{ email.subject if email else '' }}">
+                </div>
+                
+                <!-- Body -->
+                <div class="mb-3">
+                    <label for="body" class="form-label">正文</label>
+                    <textarea class="form-control" id="body" name="body" placeholder="邮件正文" rows="10">{{ email.body if email else '' }}</textarea>
+                </div>
+                
+                <!-- Tags -->
+                <div class="mb-3">
+                    <label for="tags" class="form-label">标签</label>
+                    <input type="text" class="form-control" id="tags" name="tags" placeholder="添加标签，用逗号分隔" value="{{ email.tags if email else '' }}">
+                </div>
+                
+                <!-- Scheduled Send -->
+                <div class="mb-3">
+                    <label for="scheduled_send_time" class="form-label">定时发送</label>
+                    <div class="input-group">
+                        <input type="datetime-local" class="form-control" id="scheduled_send_time" name="scheduled_send_time" value="{{ email.scheduled_send_time.strftime('%Y-%m-%dT%H:%M') if email and email.scheduled_send_time else '' }}">
+                        <button type="button" class="btn btn-outline-secondary" id="clearScheduledTime">
+                            <i class="fa fa-times"></i> 清除
+                        </button>
+                    </div>
+                    <div class="form-text">留空则立即发送</div>
+                </div>
+                
+                <!-- Attachments -->
+                <div class="mb-3">
+                    <label for="attachments" class="form-label">附件</label>
+                    <input type="file" class="form-control" id="attachments" name="attachments" multiple>
+                    <div class="form-text">支持多个附件，单个附件大小不超过10MB，最多支持10个附件</div>
+                    
+                    <!-- Existing Attachments -->
+                    {% if email and email.has_attachments %}
+                        <div class="attachments-list">
+                            <h6>已添加附件</h6>
+                            {% for attachment in email.attachments %}
+                                <div class="attachment-item">
+                                    <i class="fa fa-paperclip"></i>
+                                    <span class="filename">{{ attachment.original_filename }}</span>
+                                    <span class="size">{{ (attachment.file_size / 1024 / 1024)|round(2) }} MB</span>
+                                    <a href="#" class="text-danger" data-attachment-id="{{ attachment.id }}"><i class="fa fa-trash"></i></a>
+                                </div>
+                            {% end %}
+                        </div>
+                    {% end %}
+                </div>
+                
+                <!-- Submit Buttons -->
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-secondary" id="save-draft-2">
+                        <i class="fa fa-save"></i> 保存草稿
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-paper-plane"></i> 发送
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Sidebar -->
+            <!--<div class="col-md-4">
+                 Quick Actions 
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">快速操作</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="btn-group-vertical w-100 gap-2">
+                            <button type="button" class="btn btn-outline-secondary">
+                                <i class="fa fa-address-book"></i> 从联系人选择
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary">
+                                <i class="fa fa-tags"></i> 添加标签
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary">
+                                <i class="fa fa-clock-o"></i> 定时发送
+                            </button>
+                        </div>
+                    </div>
+                </div>-->
+                
+                <!-- Draft Information -->
+                {% if draft_id and email %}
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">草稿信息</h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="mb-1"><strong>创建时间：</strong> {{ email.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                            <p class="mb-1"><strong>最后修改：</strong> {{ email.updated_at.strftime('%Y-%m-%d %H:%M') if email.updated_at else email.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                            {% if email.has_attachments %}
+                                <p class="mb-0"><strong>附件：</strong> {{ email.attachments|length }} 个</p>
+                            {% end %}
+                        </div>
+                    </div>
+                {% end %}
+            </div>
+        </div>
+    </form>
+{% end %}
+
+{% block scripts %}
+    <script>
+        $(document).ready(function() {
+            // Save draft functionality
+            $('#save-draft, #save-draft-2').click(function() {
+                // Create hidden field for save_as_draft if it doesn't exist
+                if ($('#compose-form input[name="save_as_draft"]').length === 0) {
+                    $('#compose-form').append('<input type="hidden" name="save_as_draft" value="1">');
+                }
+                $('#compose-form').attr('action', '/email/save-draft').submit();
+            });
+            
+            // Remove attachment functionality
+            $('.attachment-item a[data-attachment-id]').click(function(e) {
+                e.preventDefault();
+                var attachmentId = $(this).data('attachment-id');
+                if (confirm('确定要移除这个附件吗？')) {
+                    // AJAX call to remove attachment
+                    $.post('/email/remove-attachment/' + attachmentId, {
+                        xsrfmiddlewaretoken: getCookie('_xsrf')
+                    }, function(response) {
+                        if (response.success) {
+                            location.reload();
+                        } else {
+                            alert('移除附件失败：' + response.error);
+                        }
+                    });
+                }
+            });
+            
+            // Load contacts when modal opens
+            $('#contactsModal').on('show.bs.modal', function() {
+                loadContacts();
+            });
+            
+            // Contact search functionality
+            $('#contactSearch').on('input', function() {
+                loadContacts($(this).val());
+            });
+            
+            // Add selected contacts to recipient field
+            $('#addSelectedContacts').click(function() {
+                var selectedEmails = [];
+                $('#contactsList .list-group-item input[type="checkbox"]:checked').each(function() {
+                    selectedEmails.push($(this).data('email'));
+                });
+                
+                if (selectedEmails.length > 0) {
+                    var recipientField = $('#recipient');
+                    var currentRecipients = recipientField.val().trim();
+                    var newRecipients = currentRecipients ? currentRecipients + ', ' + selectedEmails.join(', ') : selectedEmails.join(', ');
+                    recipientField.val(newRecipients);
+                    
+                    // Close modal
+                    $('#contactsModal').modal('hide');
+                }
+            });
+            
+            // Clear scheduled send time
+            $('#clearScheduledTime').click(function() {
+                $('#scheduled_send_time').val('');
+            });
+        });
+        
+        // Load contacts via AJAX
+        function loadContacts(search = '') {
+            $.get('/api/contacts', { search: search }, function(response) {
+                if (response.success) {
+                    var contactsList = $('#contactsList');
+                    contactsList.empty();
+                    
+                    if (response.data.length === 0) {
+                        contactsList.append('<div class="list-group-item">没有找到联系人</div>');
+                        return;
+                    }
+                    
+                    response.data.forEach(function(contact) {
+                        contactsList.append(`
+                            <div class="list-group-item">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" value="" id="contact-${contact.id}" data-email="${contact.email}">
+                                    <label class="form-check-label" for="contact-${contact.id}">
+                                        <strong>${contact.name}</strong> (${contact.email})
+                                        ${contact.company ? `<br><small class="text-muted">${contact.company} - ${contact.job_title}</small>` : ''}
+                                    </label>
+                                </div>
+                            </div>
+                        `);
+                    });
+                }
+            });
+        }
+        
+        // Helper function to get CSRF cookie
+        function getCookie(name) {
+            var cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                var cookies = document.cookie.split(';');
+                for (var i = 0; i < cookies.length; i++) {
+                    var cookie = jQuery.trim(cookies[i]);
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    </script>
+{% end %}

@@ -1,0 +1,203 @@
+{% extends "../base.html" %}
+
+{% block title %}联系人列表 - s3cMessenger{% end %}
+
+{% block content %}
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">联系人列表</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <div class="btn-group me-2">
+                <a href="/contacts/add" class="btn btn-primary">
+                    <i class="fa fa-plus"></i> 添加联系人
+                </a>
+            </div>
+            <div class="btn-group me-2">
+                <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-download"></i> 导出
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="/contacts/export?format=csv">导出为CSV</a></li>
+                    <li><a class="dropdown-item" href="/contacts/export?format=vcf">导出为VCF</a></li>
+                </ul>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-upload"></i> 导入
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <a class="dropdown-item" href="#import-modal" data-bs-toggle="modal" data-bs-target="#import-modal">
+                            从文件导入
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Modal -->
+    <div class="modal fade" id="import-modal" tabindex="-1" aria-labelledby="import-modal-label" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="import-modal-label">导入联系人</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form method="post" action="/contacts/import" enctype="multipart/form-data">
+                    {% module xsrf_form_html() %}
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="import-file" class="form-label">选择文件</label>
+                            <input type="file" class="form-control" id="import-file" name="file" required>
+                            <div class="form-text">支持 CSV 和 VCF 格式的文件</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="import-group" class="form-label">联系人分组</label>
+                            <select class="form-select" id="import-group" name="group_id">
+                                <option value="">不分组</option>
+                                {% for group in contact_groups %}
+                                    <option value="{{ group.id }}">{{ group.name }}</option>
+                                {% end %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="submit" class="btn btn-primary">导入</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contact Filters -->
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <form class="d-flex" role="search">
+                <input class="form-control me-2" type="search" placeholder="搜索联系人" aria-label="Search" name="q" value="{{ q or '' }}">
+                <button class="btn btn-outline-success" type="submit">搜索</button>
+            </form>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <span class="text-muted">{{ len(contacts) }} 个联系人</span>
+        </div>
+    </div>
+
+    <!-- Contact List -->
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th scope="col" style="width: 5%"><input type="checkbox" id="select-all"></th>
+                    <th scope="col" style="width: 20%">姓名</th>
+                    <th scope="col" style="width: 25%">邮箱</th>
+                    <th scope="col" style="width: 20%">电话</th>
+                    <th scope="col" style="width: 20%">公司</th>
+                    <th scope="col" style="width: 10%">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if contacts %}
+                    {% for contact in contacts %}
+                        <tr>
+                            <td><input type="checkbox" class="contact-checkbox" value="{{ contact.id }}"></td>
+                            <td>{{ contact.name }}</td>
+                            <td>{{ contact.email }}</td>
+                            <td>{{ contact.phone or '-' }}</td>
+                            <td>{{ contact.company or '-' }}</td>
+                            <td>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <a href="/contacts/edit/{{ contact.id }}" class="btn btn-outline-primary btn-sm" title="编辑">
+                                    <i class="fa fa-pencil"></i>
+                                </a>
+                                <a href="#" class="btn btn-outline-secondary btn-sm" title="添加到黑名单" onclick="toggleBlacklist('{{ contact.id }}', '{{ contact.name }}')">
+                                    <i class="fa fa-ban"></i>
+                                </a>
+                                <form method="post" action="/contacts/delete/{{ contact.id }}" style="display: inline-block; margin: 0;">
+                                    {% module xsrf_form_html() %}
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" title="删除" onclick="return confirm('确定要删除联系人 {{ contact.name }} 吗？')">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                        </tr>
+                    {% end %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-5">
+                            <i class="fa fa-address-book-o fa-5x text-muted mb-3"></i>
+                            <h5>联系人列表是空的</h5>
+                            <p class="text-muted">开始添加您的第一个联系人吧！</p>
+                            <a href="/contacts/add" class="btn btn-primary">添加联系人</a>
+                        </td>
+                    </tr>
+                {% end %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+        <nav aria-label="Contact pagination">
+            <ul class="pagination justify-content-center">
+                <li class="page-item{% if current_page == 1 %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page - 1 }}{{ '&q=' + q if q else '' }}" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+                {% for page in range(1, total_pages + 1) %}
+                    <li class="page-item{% if current_page == page %} active{% end %}">
+                        <a class="page-link" href="?page={{ page }}{{ '&q=' + q if q else '' }}">{{ page }}</a>
+                    </li>
+                {% end %}
+                <li class="page-item{% if current_page == total_pages %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page + 1 }}{{ '&q=' + q if q else '' }}" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    {% end %}
+{% end %}
+
+{% block scripts %}
+    <script>
+        $(document).ready(function() {
+            // Select all checkboxes
+            $('#select-all').click(function() {
+                $('.contact-checkbox').prop('checked', this.checked);
+            });
+        });
+        
+        // Toggle blacklist status
+        function toggleBlacklist(contactId, contactName) {
+            if (confirm('确定要将联系人 ' + contactName + ' 添加到黑名单吗？')) {
+                $.post('/contacts/toggle-blacklist/' + contactId, {
+                    _xsrf: getCookie('_xsrf')
+                }, function() {
+                    // Reload the page on success
+                    location.reload();
+                }).fail(function(xhr, status, error) {
+                    alert('操作失败：' + error);
+                });
+            }
+        }
+        
+        // Helper function to get CSRF cookie
+        function getCookie(name) {
+            var cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                var cookies = document.cookie.split(';');
+                for (var i = 0; i < cookies.length; i++) {
+                    var cookie = jQuery.trim(cookies[i]);
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    </script>
+{% end %}

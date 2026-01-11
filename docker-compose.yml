@@ -1,0 +1,83 @@
+version: '3.8'
+
+services:
+  # Application Service
+  app:
+    build: .
+    container_name: smtp-server-app
+    ports:
+      - "8888:8080"
+    volumes:
+      - ./app/logs:/app/app/logs
+      - ./app/static/uploads:/app/app/static/uploads
+      - ./backups:/app/backups
+    environment:
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_USER=smtp_user
+      - DB_PASSWORD=smtp_password
+      - DB_DATABASE=smtp_server
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+    networks:
+      - smtp-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # MySQL Database Service
+  db:
+    image: docker.1ms.run/mysql:8.0
+    container_name: smtp-server-db
+    ports:
+      - "33070:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    environment:
+      - MYSQL_ROOT_PASSWORD=password
+      - MYSQL_DATABASE=smtp_server
+      - MYSQL_USER=smtp_user
+      - MYSQL_PASSWORD=smtp_password
+    restart: unless-stopped
+    networks:
+      - smtp-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "smtp_user", "-psmtp_password"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Redis Service (for caching and session management)
+  redis:
+    image: docker.1ms.run/redis:7.0-alpine
+    container_name: smtp-server-redis
+    ports:
+      - "63800:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - smtp-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  db_data:
+  redis_data:
+
+networks:
+  smtp-network:
+    driver: bridge

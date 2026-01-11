@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}总览 - s3cMessenger{% end %}
+
+{% block content %}
+<div class="content-wrapper">
+    <!-- Content Header (Page header) -->
+    <section class="content-header">
+        <div class="container-fluid">
+            <div class="row mb-2">
+                <div class="col-sm-6">
+                    <h1>总览</h1>
+                </div>
+                <div class="col-sm-6">
+                    <ol class="breadcrumb float-sm-right">
+                        <li class="breadcrumb-item"><a href="/">首页</a></li>
+                        <li class="breadcrumb-item active">总览</li>
+                    </ol>
+                </div>
+            </div>
+        </div><!-- /.container-fluid -->
+    </section>
+
+    <!-- Main content -->
+    <section class="content">
+        <div class="container-fluid">
+            <!-- Welcome Message -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">你好, {{ user.username }}!</h3>
+                </div>
+                <div class="card-body">
+                    <p>人生如逆旅，我亦是行人。</p>
+                    <div class="row mt-4">
+                        <div class="col-md-3 col-sm-6">
+                            <div class="info-box">
+                                <span class="info-box-icon bg-info"><i class="fa fa-envelope"></i></span>
+                                <div class="info-box-content">
+                                    <span class="info-box-text">收件箱</span>
+                                    <span class="info-box-number">{{ email_counts['inbox'] }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="info-box">
+                                <span class="info-box-icon bg-success"><i class="fa fa-paper-plane"></i></span>
+                                <div class="info-box-content">
+                                    <span class="info-box-text">已发送</span>
+                                    <span class="info-box-number">{{ email_counts['sent'] }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="info-box">
+                                <span class="info-box-icon bg-warning"><i class="fa fa-file-text-o"></i></span>
+                                <div class="info-box-content">
+                                    <span class="info-box-text">草稿箱</span>
+                                    <span class="info-box-number">{{ email_counts['draft'] }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="info-box">
+                                <span class="info-box-icon bg-danger"><i class="fa fa-users"></i></span>
+                                <div class="info-box-content">
+                                    <span class="info-box-text">联系人</span>
+                                    <span class="info-box-number">{{ contacts_count }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">快速开始</h3>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <a href="/email/compose" class="btn btn-primary btn-block mb-3">
+                                <i class="fa fa-pencil"></i> 去写信
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <a href="/contacts" class="btn btn-info btn-block mb-3">
+                                <i class="fa fa-address-book"></i> 联系人管理
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <a href="/email/inbox" class="btn btn-success btn-block mb-3">
+                                <i class="fa fa-inbox"></i> 收件箱
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Emails -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">最近邮件</h3>
+                    <div class="card-tools">
+                        <a href="/email/inbox" class="btn btn-tool">
+                            <i class="fa fa-arrow-right"></i>
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <ul class="mailbox-widget">
+                        {% if recent_emails %}
+                            {% for email in recent_emails %}
+                                <li class="mail-item {% if not email.is_read %}unread{% end %}">
+                                    <div class="mail-item-header">
+                                        <div class="mail-item-from">{{ email.sender_name }}</div>
+                                        <div class="mail-item-date">
+                                            {% set now = datetime.utcnow() %}
+                                            {% set diff = now - email.created_at %}
+                                            {% if diff.days == 0 %}
+                                                {{ email.created_at.strftime('%H:%M') }}
+                                            {% elif diff.days == 1 %}
+                                                昨天
+                                            {% elif diff.days < 7 %}
+                                                {{ email.created_at.strftime('%a') }}
+                                            {% else %}
+                                                {{ email.created_at.strftime('%Y-%m-%d') }}
+                                            {% end %}
+                                        </div>
+                                    </div>
+                                    <div class="mail-item-content">
+                                        <div class="mail-item-subject">{{ email.subject or '(无主题)' }}</div>
+                                        <div class="mail-item-preview">
+                                            {% if email.body %}
+                                                {{ email.body[:100] }}{% if len(email.body) > 100 %}...{% end %}
+                                            {% else %}
+                                                (无内容)
+                                            {% end %}
+                                        </div>
+                                    </div>
+                                </li>
+                            {% end %}
+                        {% else %}
+                            <li class="mail-item">
+                                <div class="mail-item-content text-center py-4">
+                                    <p class="text-muted">暂无邮件</p>
+                                </div>
+                            </li>
+                        {% end %}
+                    </ul>
+                </div>
+            </div>
+        </div><!-- /.container-fluid -->
+    </section>
+    <!-- /.content -->
+</div>
+{% end %}

@@ -1,0 +1,218 @@
+{% extends "../base.html" %}
+
+{% block title %}垃圾箱 - s3cMessenger{% end %}
+
+{% block content %}
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">垃圾箱</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <div class="btn-group me-2">
+                <button type="button" class="btn btn-secondary" id="restore-selected">
+                    <i class="fa fa-reply"></i> 恢复选中
+                </button>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-cog"></i> 更多操作
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="#"><i class="fa fa-refresh"></i> 刷新</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item text-danger" href="#"><i class="fa fa-trash"></i> 永久删除所有邮件</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Filters -->
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <form class="d-flex" role="search">
+                <input class="form-control me-2" type="search" placeholder="搜索邮件" aria-label="Search">
+                <button class="btn btn-outline-success" type="submit">搜索</button>
+            </form>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <span class="text-muted">{{ len(emails) }} 封邮件</span>
+        </div>
+    </div>
+
+    <!-- Email List -->
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th scope="col" style="width: 5%"><input type="checkbox" id="select-all"></th>
+                    <th scope="col" style="width: 25%">发件人/收件人</th>
+                    <th scope="col" style="width: 40%">主题</th>
+                    <th scope="col" style="width: 20%">删除日期</th>
+                    <th scope="col" style="width: 10%">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if emails %}
+                    {% for email in emails %}
+                        <tr class="table-danger">
+                            <td><input type="checkbox" class="email-checkbox" value="{{ email.id }}"></td>
+                            <td>
+                                {% if email.folder == 'sent' %}
+                                    {{ email.recipient }}
+                                {% else %}
+                                    {{ email.sender_name if email.sender_name else email.sender_email }}
+                                {% end %}
+                            </td>
+                            <td>
+                                <a href="/email/view/{{ email.id }}" class="text-decoration-none">
+                                    {{ email.subject or '(无主题)' }}
+                                    {% if email.has_attachments %}<i class="fa fa-paperclip ml-1 text-muted"></i>{% end %}
+                                </a>
+                            </td>
+                            <td>{{ email.deleted_at.strftime('%Y-%m-%d %H:%M') if hasattr(email, 'deleted_at') and email.deleted_at else (email.updated_at.strftime('%Y-%m-%d %H:%M') if hasattr(email, 'updated_at') else email.created_at.strftime('%Y-%m-%d %H:%M')) }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <form action="/email/restore/{{ email.id }}" method="post" style="display: inline;">
+                                        <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm" title="恢复">
+                                            <i class="fa fa-reply"></i>
+                                        </button>
+                                    </form>
+                                    <form action="/email/delete/{{ email.id }}?permanent=true" method="post" style="display: inline;">
+                                        <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="永久删除">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% end %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5">
+                            <i class="fa fa-trash-o fa-5x text-muted mb-3"></i>
+                            <h5>垃圾箱是空的</h5>
+                            <p class="text-muted">删除的邮件会显示在这里，可以随时恢复或永久删除</p>
+                        </td>
+                    </tr>
+                {% end %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+        <nav aria-label="Email pagination">
+            <ul class="pagination justify-content-center">
+                <li class="page-item{% if current_page == 1 %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page - 1 }}" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+                {% for page in range(1, total_pages + 1) %}
+                    <li class="page-item{% if current_page == page %} active{% end %}">
+                        <a class="page-link" href="?page={{ page }}">{{ page }}</a>
+                    </li>
+                {% end %}
+                <li class="page-item{% if current_page == total_pages %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page + 1 }}" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    {% end %}
+{% end %}
+
+{% block scripts %}
+    <script>
+        $(document).ready(function() {
+            // Select all checkboxes
+            $('#select-all').off().on('click', function() {
+                $('.email-checkbox').prop('checked', this.checked);
+            });
+            
+            // Restore selected emails
+            $('#restore-selected').off().on('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                var selectedEmails = [];
+                $('.email-checkbox:checked').each(function() {
+                    selectedEmails.push($(this).val());
+                });
+                
+                if (selectedEmails.length > 0) {
+                    if (confirm('确定要恢复选中的 ' + selectedEmails.length + ' 封邮件吗？')) {
+                        // AJAX call to restore emails
+                        $.ajax({
+                            url: '/email/restore-selected',
+                            type: 'POST',
+                            data: {
+                                _xsrf: getCookie('_xsrf'),
+                                email_ids: selectedEmails.join(',') // Send as comma-separated string
+                            },
+                            success: function(response) {
+                                if (response.success) {
+                                    location.reload();
+                                } else {
+                                    alert('恢复失败：' + response.error);
+                                }
+                            },
+                            error: function(xhr, status, error) {
+                                console.error('Failed to restore emails:', error);
+                                alert('恢复失败，请稍后重试');
+                            }
+                        });
+                    }
+                } else {
+                    alert('请先选择要恢复的邮件');
+                }
+            });
+            
+            // Permanently delete all emails
+            $('a.dropdown-item:contains("永久删除所有邮件")').off().on('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                if (confirm('确定要永久删除所有垃圾邮件吗？此操作不可恢复！')) {
+                    // AJAX call to permanently delete all emails
+                    $.ajax({
+                        url: '/email/permanently-delete-all',
+                        type: 'POST',
+                        data: {
+                            _xsrf: getCookie('_xsrf')
+                        },
+                        success: function(response) {
+                            if (response.success) {
+                                alert(response.message);
+                                location.reload();
+                            } else {
+                                alert('永久删除失败：' + response.error);
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            console.error('Failed to permanently delete all emails:', error);
+                            alert('永久删除失败，请稍后重试');
+                        }
+                    });
+                }
+            });
+        });
+        
+        // Helper function to get CSRF cookie
+        function getCookie(name) {
+            var cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                var cookies = document.cookie.split(';');
+                for (var i = 0; i < cookies.length; i++) {
+                    var cookie = jQuery.trim(cookies[i]);
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    </script>
+{% end %}

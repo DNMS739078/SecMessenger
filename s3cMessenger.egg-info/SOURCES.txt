@@ -1,0 +1,11 @@
+README.md
+setup.py
+app/__init__.py
+app/main.py
+s3cMessenger.egg-info/PKG-INFO
+s3cMessenger.egg-info/SOURCES.txt
+s3cMessenger.egg-info/dependency_links.txt
+s3cMessenger.egg-info/entry_points.txt
+s3cMessenger.egg-info/requires.txt
+s3cMessenger.egg-info/top_level.txt
+test/test_core.py

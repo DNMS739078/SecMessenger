@@ -1,0 +1,174 @@
+{% extends "../base.html" %}
+
+{% block title %}草稿箱 - s3cMessenger{% end %}
+
+{% block content %}
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">草稿箱</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <div class="btn-group me-2">
+                <a href="/email/compose" class="btn btn-primary">
+                    <i class="fa fa-pencil"></i> 撰写邮件
+                </a>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-cog"></i> 更多操作
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="#"><i class="fa fa-refresh"></i> 刷新</a></li>
+                    <li><a class="dropdown-item" href="#"><i class="fa fa-trash"></i> 清空草稿箱</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Filters -->
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <form class="d-flex" role="search">
+                <input class="form-control me-2" type="search" placeholder="搜索邮件" aria-label="Search">
+                <button class="btn btn-outline-success" type="submit">搜索</button>
+            </form>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <span class="text-muted">{{ len(emails) }} 封邮件</span>
+        </div>
+    </div>
+
+    <!-- Email List -->
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th scope="col" style="width: 5%"><input type="checkbox" id="select-all"></th>
+                    <th scope="col" style="width: 25%">收件人</th>
+                    <th scope="col" style="width: 40%">主题</th>
+                    <th scope="col" style="width: 20%">最后保存</th>
+                    <th scope="col" style="width: 10%">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if emails %}
+                    {% for email in emails %}
+                        <tr>
+                            <td><input type="checkbox" class="email-checkbox" value="{{ email.id }}"></td>
+                            <td>
+                                {{ email.recipient }}
+                            </td>
+                            <td>
+                                <a href="/email/compose?draft_id={{ email.id }}" class="text-decoration-none">
+                                    {{ email.subject or '(无主题)' }}
+                                    {% if email.has_attachments %}<i class="fa fa-paperclip ml-1 text-muted"></i>{% end %}
+                                </a>
+                            </td>
+                            <td>{{ email.updated_at.strftime('%Y-%m-%d %H:%M') if email.updated_at else email.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <a href="/email/compose?draft_id={{ email.id }}" class="btn btn-outline-primary btn-sm" title="编辑">
+                                        <i class="fa fa-pencil"></i>
+                                    </a>
+                                    <form action="/email/delete/{{ email.id }}" method="post" style="display: inline;">
+                                        <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="删除">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% end %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5">
+                            <i class="fa fa-file-text-o fa-5x text-muted mb-3"></i>
+                            <h5>草稿箱是空的</h5>
+                            <p class="text-muted">三思，而后行</p>
+                            <a href="/email/compose" class="btn btn-primary">去写邮件</a>
+                        </td>
+                    </tr>
+                {% end %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+        <nav aria-label="Email pagination">
+            <ul class="pagination justify-content-center">
+                <li class="page-item{% if current_page == 1 %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page - 1 }}" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+                {% for page in range(1, total_pages + 1) %}
+                    <li class="page-item{% if current_page == page %} active{% end %}">
+                        <a class="page-link" href="?page={{ page }}">{{ page }}</a>
+                    </li>
+                {% end %}
+                <li class="page-item{% if current_page == total_pages %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page + 1 }}" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    {% end %}
+{% end %}
+
+{% block scripts %}
+    <script>
+        $(document).ready(function() {
+            // Select all checkboxes
+            $('#select-all').off().on('click', function() {
+                $('.email-checkbox').prop('checked', this.checked);
+            });
+            
+            // Empty draft folder functionality
+            $('a.dropdown-item:contains("清空草稿箱")').off().on('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                if (confirm('确定要清空草稿箱吗？')) {
+                    // AJAX call to empty inbox (which handles all folders including draft)
+                    $.ajax({
+                        url: '/email/empty-inbox',
+                        type: 'POST',
+                        data: {
+                            _xsrf: getCookie('_xsrf'),
+                            folder: 'draft'
+                        },
+                        success: function(response) {
+                            if (response.success) {
+                                alert(response.message);
+                                location.reload();
+                            } else {
+                                alert('清空失败：' + response.error);
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            console.error('Failed to empty draft folder:', error);
+                            alert('清空失败，请稍后重试');
+                        }
+                    });
+                }
+            });
+        });
+        
+        // Helper function to get CSRF cookie
+        function getCookie(name) {
+            var cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                var cookies = document.cookie.split(';');
+                for (var i = 0; i < cookies.length; i++) {
+                    var cookie = jQuery.trim(cookies[i]);
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    </script>
+{% end %}

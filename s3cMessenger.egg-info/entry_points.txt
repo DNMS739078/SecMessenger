@@ -1,0 +1,2 @@
+[console_scripts]
+smtp-server = app.main:main

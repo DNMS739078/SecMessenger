@@ -1,0 +1,176 @@
+{% extends "../base.html" %}
+
+{% block title %}{{ email.subject or '(无主题)' }} - s3cMessenger{% end %}
+
+{% block head %}
+    <style>
+        .email-header {
+            background-color: #f8f9fa;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+        .email-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+        .email-sender {
+            font-weight: bold;
+        }
+        .email-recipient {
+            margin-bottom: 0.5rem;
+        }
+        .email-subject {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        .email-body {
+            white-space: pre-wrap;
+            line-height: 1.6;
+        }
+        .attachments-section {
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e9ecef;
+        }
+        .attachment-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            padding: 0.5rem;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+        }
+        .attachment-item i {
+            margin-right: 0.5rem;
+            color: #6c757d;
+        }
+        .attachment-item .filename {
+            flex-grow: 1;
+        }
+        .attachment-item .size {
+            margin-right: 1rem;
+            font-size: 0.875rem;
+            color: #6c757d;
+        }
+    </style>
+{% end %}
+
+{% block content %}
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">{{ email.subject or '(无主题)' }} {% if email.is_important %}<i class="fa fa-star ml-1 text-warning"></i>{% end %}</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <div class="btn-group me-2">
+                <a href="/email/compose?reply={{ email.id }}" class="btn btn-secondary">
+                    <i class="fa fa-reply"></i> 回复
+                </a>
+            </div>
+            <div class="btn-group me-2">
+                <a href="/email/compose?forward={{ email.id }}" class="btn btn-secondary">
+                    <i class="fa fa-forward"></i> 转发
+                </a>
+            </div>
+            <div class="btn-group">
+                <form action="/email/delete/{{ email.id }}" method="post" style="display: inline;">
+                    <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+                    <button type="submit" class="btn btn-outline-danger">
+                        <i class="fa fa-trash"></i> 删除
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Header -->
+    <div class="email-header">
+        <div class="email-meta">
+            <div class="email-sender">
+                <i class="fa fa-user"></i> {{ email.sender_name if email.sender_name else email.sender_email }}
+            </div>
+            <div class="email-date">
+                <i class="fa fa-clock-o"></i> {{ email.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+            </div>
+        </div>
+        <div class="email-recipient">
+            <strong><i class="fa fa-envelope-o"></i> 收件人:</strong> {{ email.recipient }}
+        </div>
+        {% if hasattr(email, 'cc') and email.cc %}
+            <div class="email-cc">
+                <strong><i class="fa fa-envelope-o"></i> 抄送:</strong> {{ email.cc }}
+            </div>
+        {% end %}
+        <div class="email-subject">
+            <i class="fa fa-tag"></i> {{ email.subject or '(无主题)' }}
+        </div>
+    </div>
+
+    <!-- Email Body -->
+    <div class="email-body">
+        {{ email.body }}
+    </div>
+
+    <!-- Attachments -->
+    {% if hasattr(email, 'has_attachments') and email.has_attachments and hasattr(email, 'attachments') %}
+        <div class="attachments-section">
+            <h4><i class="fa fa-paperclip"></i> 附件 ({{ len(email.attachments) }})</h4>
+            <div class="attachments-list">
+                {% for attachment in email.attachments %}
+                    <div class="attachment-item">
+                        <i class="fa fa-file"></i>
+                        <span class="filename">{{ attachment.original_filename }}</span>
+                        <span class="size">{{ round(attachment.file_size / 1024 / 1024, 2) }} MB</span>
+                        <a href="/email/download-attachment/{{ attachment.id }}" class="btn btn-outline-primary btn-sm" title="下载">
+                            <i class="fa fa-download"></i> 下载
+                        </a>
+                    </div>
+                {% end %}
+            </div>
+        </div>
+    {% end %}
+
+    <!-- Action Buttons -->
+    <div class="d-flex justify-content-start gap-2 mt-3">
+        <a href="/email/compose?reply={{ email.id }}" class="btn btn-secondary">
+            <i class="fa fa-reply"></i> 回复
+        </a>
+        <a href="/email/compose?forward={{ email.id }}" class="btn btn-secondary">
+            <i class="fa fa-forward"></i> 转发
+        </a>
+        <form action="/email/mark-as-unread/{{ email.id }}" method="post" style="display: inline;">
+            <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+            <button type="submit" class="btn btn-outline-secondary">
+                <i class="fa fa-envelope"></i> 标记为未读
+            </button>
+        </form>
+        <!-- Mark as Important Button -->
+        <form action="/email/mark-as-important/{{ email.id }}" method="post" style="display: inline;" {% if hasattr(email, 'is_important') and email.is_important %}hidden{% end %} id="mark-important-form">
+            <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+            <button type="submit" class="btn btn-outline-warning">
+                <i class="fa fa-star-o"></i> 标记为重要
+            </button>
+        </form>
+        <!-- Mark as Not Important Button -->
+        <form action="/email/mark-as-not-important/{{ email.id }}" method="post" style="display: inline;" {% if not hasattr(email, 'is_important') or not email.is_important %}hidden{% end %} id="unmark-important-form">
+            <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+            <button type="submit" class="btn btn-outline-warning">
+                <i class="fa fa-star"></i> 取消标记重要
+            </button>
+        </form>
+        <form action="/email/delete/{{ email.id }}" method="post" style="display: inline;">
+            <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+            <button type="submit" class="btn btn-outline-danger">
+                <i class="fa fa-trash"></i> 删除
+            </button>
+        </form>
+    </div>
+
+    <!-- Back Button -->
+    <div class="mt-3">
+        <a href="/email/{{ email.folder if hasattr(email, 'folder') else 'inbox' }}" class="btn btn-outline-secondary">
+            <i class="fa fa-arrow-left"></i> 返回{{ {'inbox':'收件箱','sent':'发件箱','draft':'草稿箱','trash':'垃圾箱','spam':'垃圾邮件'}.get(email.folder if hasattr(email, 'folder') else 'inbox', '邮件列表') }}
+        </a>
+    </div>
+{% end %}

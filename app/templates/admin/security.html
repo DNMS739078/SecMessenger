@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block admin_title %}安全设置{% end %}
+{% block page_title %}安全设置{% end %}
+{% block breadcrumb %}
+<li class="breadcrumb-item active">安全设置</li>
+{% end %}
+
+{% block admin_content %}
+<!-- Security Settings -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">安全设置</h3>
+    </div>
+    <!-- /.card-header -->
+    <div class="card-body">
+        {% if error %}
+        <div class="alert alert-danger" role="alert">
+            {{ error }}
+        </div>
+        {% end %}
+        
+        {% if success %}
+        <div class="alert alert-success" role="alert">
+            {{ success }}
+        </div>
+        {% end %}
+        
+        <form method="post" action="/admin/security">
+            {% module xsrf_form_html() %}
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label for="max_login_attempts">最大登录尝试次数</label>
+                        <input type="number" class="form-control" id="max_login_attempts" name="max_login_attempts" value="{{ security_settings['max_login_attempts'] }}" min="1" max="20" required>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label for="lockout_duration">IP封禁持续时间（分钟）</label>
+                        <input type="number" class="form-control" id="lockout_duration" name="lockout_duration" value="{{ security_settings['lockout_duration'] // 60 }}" min="1" max="1440" required>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label for="session_timeout">登陆历史保留时间（分钟）</label>
+                        <input type="number" class="form-control" id="session_timeout" name="session_timeout" value="{{ security_settings['session_timeout'] // 60 }}" min="5" max="1440" required>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label for="max_attachment_size">最大附件大小（MB）</label>
+                        <input type="number" class="form-control" id="max_attachment_size" name="max_attachment_size" value="{{ email_security['max_attachment_size'] // (1024 * 1024) }}" min="1" max="100" required>
+                    </div>
+                </div>
+            
+            <div class="row">
+
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="spam_filter_enabled" name="spam_filter_enabled" {% if email_security['spam_filter_enabled'] %}checked{% end %}>
+                            <label class="form-check-label" for="spam_filter_enabled">启用垃圾邮件过滤</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="virus_scan_enabled" name="virus_scan_enabled" {% if email_security['virus_scan_enabled'] %}checked{% end %}>
+                            <label class="form-check-label" for="virus_scan_enabled">启用病毒拦截</label>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+            
+            <div class="form-group">
+                <label for="allowed_attachment_types">允许的附件类型（逗号分隔）</label>
+                <input type="text" class="form-control" id="allowed_attachment_types" name="allowed_attachment_types" value="{{ ','.join(email_security['allowed_attachment_types']) }}" required>
+            </div>
+            
+            <div class="card-footer">
+                <button type="submit" class="btn btn-primary">保存</button>
+            </div>
+        </form>
+    </div>
+    <!-- /.card-body -->
+</div>
+<!-- /.card -->
+{% end %}

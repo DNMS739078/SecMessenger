@@ -1,0 +1,91 @@
+<aside class="col-md-3 col-lg-2 sidebar bg-light">
+    <div class="position-sticky pt-3">
+        <!-- Email Menu -->
+        <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+            <span>邮件管理</span>
+        </h6>
+        <ul class="nav flex-column">
+            <li class="nav-item">
+                <a class="nav-link{% if request.uri.startswith('/email/inbox') %} active{% end %}" href="/email/inbox">
+                    <i class="fa fa-inbox"></i> 收件箱
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link{% if request.uri.startswith('/email/sent') %} active{% end %}" href="/email/sent">
+                    <i class="fa fa-paper-plane"></i> 已发送
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link{% if request.uri.startswith('/email/draft') %} active{% end %}" href="/email/draft">
+                    <i class="fa fa-file-text-o"></i> 草稿箱
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link{% if request.uri.startswith('/email/trash') %} active{% end %}" href="/email/trash">
+                    <i class="fa fa-trash"></i> 垃圾箱
+                </a>
+            </li>
+<!--         <li class="nav-item">
+                <a class="nav-link{% if request.uri.startswith('/email/spam') %} active{% end %}" href="/email/spam">
+                    <i class="fa fa-exclamation-triangle"></i> 垃圾邮件
+                </a>
+            </li>-->  
+            <li class="nav-item">
+                <a class="nav-link{% if request.uri.startswith('/email/compose') %} active{% end %}" href="/email/compose">
+                    <i class="fa fa-pencil-square-o"></i> 去写信
+                </a>
+            </li>
+        </ul>
+
+        <!-- Contacts Menu -->
+        <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+            <span>联系人管理</span>
+        </h6>
+        <ul class="nav flex-column mb-2">
+            <li class="nav-item">
+                <a class="nav-link{% if request.uri == '/contacts' %} active{% end %}" href="/contacts">
+                    <i class="fa fa-address-book-o"></i> 联系人列表
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link{% if request.uri == '/contacts/add' %} active{% end %}" href="/contacts/add">
+                    <i class="fa fa-plus-circle"></i> 添加联系人
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link{% if request.uri == '/contacts/blacklist' %} active{% end %}" href="/contacts/blacklist">
+                    <i class="fa fa-ban"></i> 黑名单
+                </a>
+            </li>
+        </ul>
+
+        <!-- System Menu (Admin Only) -->
+        {% if current_user and current_user.is_admin %}
+            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+                <span>系统管理</span>
+            </h6>
+            <ul class="nav flex-column mb-2">
+                <li class="nav-item">
+                    <a class="nav-link{% if request.uri == '/admin' %} active{% end %}" href="/admin">
+                        <i class="fa fa-dashboard"></i> 仪表盘
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link{% if request.uri.startswith('/admin/users') %} active{% end %}" href="/admin/users">
+                        <i class="fa fa-users"></i> 用户管理
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link{% if request.uri.startswith('/admin/logs') %} active{% end %}" href="/admin/logs">
+                        <i class="fa fa-file-text"></i> 系统日志
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link{% if request.uri.startswith('/admin/security') %} active{% end %}" href="/admin/security">
+                        <i class="fa fa-shield"></i> 安全设置
+                    </a>
+                </li>
+            </ul>
+        {% end %}
+    </div>
+</aside>

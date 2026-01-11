@@ -1,0 +1,167 @@
+{% extends "../base.html" %}
+
+{% block title %}垃圾邮件 - s3cMessenger{% end %}
+
+{% block content %}
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">垃圾邮件</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <div class="btn-group me-2">
+                <button type="button" class="btn btn-secondary" id="mark-as-not-spam">
+                    <i class="fa fa-check"></i> 标记为非垃圾邮件
+                </button>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-cog"></i> 更多操作
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="#"><i class="fa fa-refresh"></i> 刷新</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item text-danger" href="#"><i class="fa fa-trash"></i> 永久删除所有垃圾邮件</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Filters -->
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <form class="d-flex" role="search">
+                <input class="form-control me-2" type="search" placeholder="搜索邮件" aria-label="Search">
+                <button class="btn btn-outline-success" type="submit">搜索</button>
+            </form>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <span class="text-muted">{{ len(emails) }} 封邮件</span>
+        </div>
+    </div>
+
+    <!-- Email List -->
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th scope="col" style="width: 5%"><input type="checkbox" id="select-all"></th>
+                    <th scope="col" style="width: 25%">发件人</th>
+                    <th scope="col" style="width: 40%">主题</th>
+                    <th scope="col" style="width: 20%">日期</th>
+                    <th scope="col" style="width: 10%">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if emails %}
+                    {% for email in emails %}
+                        <tr class="table-warning">
+                            <td><input type="checkbox" class="email-checkbox" value="{{ email.id }}"></td>
+                            <td>
+                                {{ email.sender_name if email.sender_name else email.sender_email }}
+                            </td>
+                            <td>
+                                <a href="/email/view/{{ email.id }}" class="text-decoration-none">
+                                    {{ email.subject or '(无主题)' }}
+                                    {% if email.has_attachments %}<i class="fa fa-paperclip ml-1 text-muted"></i>{% end %}
+                                </a>
+                            </td>
+                            <td>{{ email.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <a href="/email/mark-as-not-spam/{{ email.id }}" class="btn btn-outline-secondary btn-sm" title="标记为非垃圾邮件">
+                                        <i class="fa fa-check"></i>
+                                    </a>
+                                    <a href="/email/delete/{{ email.id }}" class="btn btn-outline-danger btn-sm" title="删除">
+                                        <i class="fa fa-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% end %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5">
+                            <i class="fa fa-exclamation-triangle fa-5x text-muted mb-3"></i>
+                            <h5>没有垃圾邮件</h5>
+                            <p class="text-muted">系统会自动过滤垃圾邮件并显示在这里</p>
+                        </td>
+                    </tr>
+                {% end %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+        <nav aria-label="Email pagination">
+            <ul class="pagination justify-content-center">
+                <li class="page-item{% if current_page == 1 %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page - 1 }}" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+                {% for page in range(1, total_pages + 1) %}
+                    <li class="page-item{% if current_page == page %} active{% end %}">
+                        <a class="page-link" href="?page={{ page }}">{{ page }}</a>
+                    </li>
+                {% end %}
+                <li class="page-item{% if current_page == total_pages %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page + 1 }}" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    {% end %}
+{% end %}
+
+{% block scripts %}
+    <script>
+        $(document).ready(function() {
+            // Select all checkboxes
+            $('#select-all').click(function() {
+                $('.email-checkbox').prop('checked', this.checked);
+            });
+            
+            // Mark selected emails as not spam
+            $('#mark-as-not-spam').click(function() {
+                var selectedEmails = [];
+                $('.email-checkbox:checked').each(function() {
+                    selectedEmails.push($(this).val());
+                });
+                
+                if (selectedEmails.length > 0) {
+                    if (confirm('确定要将选中的 ' + selectedEmails.length + ' 封邮件标记为非垃圾邮件吗？')) {
+                        // AJAX call to mark as not spam
+                        $.post('/email/mark-as-not-spam-selected', {
+                            xsrfmiddlewaretoken: getCookie('_xsrf'),
+                            email_ids: selectedEmails
+                        }, function(response) {
+                            if (response.success) {
+                                location.reload();
+                            } else {
+                                alert('操作失败：' + response.error);
+                            }
+                        });
+                    }
+                } else {
+                    alert('请先选择要操作的邮件');
+                }
+            });
+        });
+        
+        // Helper function to get CSRF cookie
+        function getCookie(name) {
+            var cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                var cookies = document.cookie.split(';');
+                for (var i = 0; i < cookies.length; i++) {
+                    var cookie = jQuery.trim(cookies[i]);
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    </script>
+{% end %}

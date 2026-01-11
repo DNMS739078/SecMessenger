@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block admin_title %}系统日志{% end %}
+{% block page_title %}系统日志{% end %}
+{% block breadcrumb %}
+<li class="breadcrumb-item active">系统日志</li>
+{% end %}
+
+{% block admin_content %}
+<!-- System Logs -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">系统日志</h3>
+    </div>
+    <!-- /.card-header -->
+    
+    <!-- Search Form -->
+    <div class="card-body">
+        <form method="get" action="/admin/logs" id="logs_search_form">
+            <div class="row">
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label for="start_date">开始日期</label>
+                        <input type="date" name="start_date" id="start_date" class="form-control" value="{{ start_date }}">
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label for="end_date">结束日期</label>
+                        <input type="date" name="end_date" id="end_date" class="form-control" value="{{ end_date }}">
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label for="log_type">日志类型</label>
+                        <select name="log_type" id="log_type" class="form-control">
+                            <option value="">所有类型</option>
+                            {% for lt in log_types %}
+                            <option value="{{ lt }}" {% if log_type == lt %}selected{% end %}>{{ lt }}</option>
+                            {% end %}
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label for="user_id">用户ID</label>
+                        <input type="text" name="user_id" id="user_id" class="form-control" placeholder="用户ID" value="{{ user_id }}">
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label for="ip_address">IP地址</label>
+                        <input type="text" name="ip_address" id="ip_address" class="form-control" placeholder="IP地址" value="{{ ip_address }}">
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label>&nbsp;</label>
+                        <div class="input-group">
+                            <button type="submit" class="btn btn-primary mr-1">搜索</button>
+                            <button type="button" class="btn btn-default" onclick="resetForm()">重置</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+    <!-- /.card-body -->
+    
+    <div class="card-body table-responsive p-0">
+        <table class="table table-hover text-nowrap">
+            <thead>
+                <tr>
+                    <th>
+                        ID
+                        <a href="?page={{ page }}&sort_by=id&sort_order={{ 'asc' if sort_by == 'id' and sort_order == 'desc' else 'desc' }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}" class="ml-1">
+                            <i class="fa fa-sort{% if sort_by == 'id' and sort_order == 'asc' %}-up{% elif sort_by == 'id' and sort_order == 'desc' %}-down{% end %}"></i>
+                        </a>
+                    </th>
+                    <th>
+                        Timestamp
+                        <a href="?page={{ page }}&sort_by=created_at&sort_order={{ 'asc' if sort_by == 'created_at' and sort_order == 'desc' else 'desc' }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}" class="ml-1">
+                            <i class="fa fa-sort{% if sort_by == 'created_at' and sort_order == 'asc' %}-up{% elif sort_by == 'created_at' and sort_order == 'desc' %}-down{% end %}"></i>
+                        </a>
+                    </th>
+                    <th>
+                        Level
+                        <a href="?page={{ page }}&sort_by=log_type&sort_order={{ 'asc' if sort_by == 'log_type' and sort_order == 'desc' else 'desc' }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}" class="ml-1">
+                            <i class="fa fa-sort{% if sort_by == 'log_type' and sort_order == 'asc' %}-up{% elif sort_by == 'log_type' and sort_order == 'desc' %}-down{% end %}"></i>
+                        </a>
+                    </th>
+                    <th>Module</th>
+                    <th>Message</th>
+                    <th>
+                        User ID
+                        <a href="?page={{ page }}&sort_by=user_id&sort_order={{ 'asc' if sort_by == 'user_id' and sort_order == 'desc' else 'desc' }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}" class="ml-1">
+                            <i class="fa fa-sort{% if sort_by == 'user_id' and sort_order == 'asc' %}-up{% elif sort_by == 'user_id' and sort_order == 'desc' %}-down{% end %}"></i>
+                        </a>
+                    </th>
+                    <th>IP Address</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td>{{ log.id }}</td>
+                    <td>{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td>
+                        {% if log.log_type == 'security_alert' %}
+                        <span class="badge badge-danger">{{ log.log_type }}</span>
+                        {% elif log.log_type == 'user_action' %}
+                        <span class="badge badge-info">{{ log.log_type }}</span>
+                        {% elif log.log_type == 'system_event' %}
+                        <span class="badge badge-warning">{{ log.log_type }}</span>
+                        {% else %}
+                        <span class="badge badge-secondary">{{ log.log_type }}</span>
+                        {% end %}
+                    </td>
+                    <td>{{ log.action }}</td>
+                    <td>{{ log.description }}</td>
+                    <td>{{ log.user_id or '-' }}</td>
+                    <td>{{ log.ip_address or '-' }}</td>
+                </tr>
+                {% end %}
+            </tbody>
+        </table>
+    </div>
+    <!-- /.card-body -->
+    <div class="card-footer clearfix">
+        <div class="float-left">
+            共 {{ total_count }} 条记录，第 {{ page }}/{{ total_pages }} 页
+        </div>
+        <div class="float-right">
+            <div class="input-group input-group-sm" style="width: 200px; float: left; margin-right: 10px;">
+                <input type="number" name="page_jump" id="page_jump" class="form-control" placeholder="页码" min="1" max="{{ total_pages }}">
+                <div class="input-group-append">
+                    <button type="button" class="btn btn-primary" onclick="jumpToPage()">跳转</button>
+                </div>
+            </div>
+            
+            <ul class="pagination pagination-sm m-0 float-left">
+                <li class="page-item {% if page == 1 %}disabled{% end %}">
+                    <a class="page-link" href="?page={{ page-1 }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">&laquo;</a>
+                </li>
+                
+                {% if total_pages <= 5 %}
+                    {% for p in range(1, total_pages+1) %}
+                    <li class="page-item {% if page == p %}active{% end %}">
+                        <a class="page-link" href="?page={{ p }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">{{ p }}</a>
+                    </li>
+                    {% end %}
+                {% else %}
+                    {% if page <= 3 %}
+                        {% for p in range(1, 6) %}
+                        <li class="page-item {% if page == p %}active{% end %}">
+                            <a class="page-link" href="?page={{ p }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">{{ p }}</a>
+                        </li>
+                        {% end %}
+                        <li class="page-item disabled"><a class="page-link" href="#">...</a></li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ total_pages }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">{{ total_pages }}</a>
+                        </li>
+                    {% elif page >= total_pages - 2 %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page=1&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">1</a>
+                        </li>
+                        <li class="page-item disabled"><a class="page-link" href="#">...</a></li>
+                        {% for p in range(total_pages-4, total_pages+1) %}
+                        <li class="page-item {% if page == p %}active{% end %}">
+                            <a class="page-link" href="?page={{ p }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">{{ p }}</a>
+                        </li>
+                        {% end %}
+                    {% else %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page=1&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">1</a>
+                        </li>
+                        <li class="page-item disabled"><a class="page-link" href="#">...</a></li>
+                        {% for p in range(page-2, page+3) %}
+                        <li class="page-item {% if page == p %}active{% end %}">
+                            <a class="page-link" href="?page={{ p }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">{{ p }}</a>
+                        </li>
+                        {% end %}
+                        <li class="page-item disabled"><a class="page-link" href="#">...</a></li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ total_pages }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">{{ total_pages }}</a>
+                        </li>
+                    {% end %}
+                {% end %}
+                
+                <li class="page-item {% if page == total_pages %}disabled{% end %}">
+                    <a class="page-link" href="?page={{ page+1 }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}">&raquo;</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+<!-- /.card -->
+
+<script>
+function resetForm() {
+    document.getElementById('logs_search_form').reset();
+    document.getElementById('logs_search_form').submit();
+}
+
+function jumpToPage() {
+    var page = document.getElementById('page_jump').value;
+    var maxPage = {{ total_pages }};
+    
+    if (page && !isNaN(page)) {
+        page = parseInt(page);
+        if (page < 1) page = 1;
+        if (page > maxPage) page = maxPage;
+        
+        window.location.href = '?page=' + page + '&sort_by={{ sort_by }}&sort_order={{ sort_order }}&start_date={{ start_date }}&end_date={{ end_date }}&log_type={{ log_type }}&ip_address={{ ip_address }}&user_id={{ user_id }}';
+    }
+}
+</script>
+{% end %}

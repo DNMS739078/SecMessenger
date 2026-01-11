@@ -1,0 +1,32 @@
+Metadata-Version: 2.4
+Name: s3cMessenger
+Version: 1.0.0
+Summary: Secure SMTP server for offline/online environments
+Author: Security Team
+Author-email: security@example.com
+Classifier: Programming Language :: Python :: 3.8
+Classifier: Programming Language :: Python :: 3.9
+Classifier: Programming Language :: Python :: 3.10
+Classifier: License :: OSI Approved :: MIT License
+Classifier: Operating System :: OS Independent
+Classifier: Topic :: Communications :: Email :: Mail Transport Agents
+Classifier: Topic :: Security
+Requires-Python: >=3.8
+Requires-Dist: tornado>=6.3.3
+Requires-Dist: pymysql>=1.1.0
+Requires-Dist: sqlalchemy>=2.0.25
+Requires-Dist: bcrypt>=4.1.2
+Requires-Dist: tornado-redis>=2.4.10
+Requires-Dist: python-dotenv>=1.0.0
+Requires-Dist: pyyaml>=6.0.1
+Requires-Dist: passlib>=1.7.4
+Requires-Dist: email-validator>=2.1.0.post1
+Requires-Dist: python-magic>=0.4.27
+Requires-Dist: requests>=2.31.0
+Requires-Dist: cryptography>=42.0.0
+Dynamic: author
+Dynamic: author-email
+Dynamic: classifier
+Dynamic: requires-dist
+Dynamic: requires-python
+Dynamic: summary

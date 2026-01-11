@@ -1,0 +1,372 @@
+{% extends "../base.html" %}
+
+{% block title %}收件箱 - s3cMessenger{% end %}
+
+{% block content %}
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">收件箱</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <div class="btn-group me-2">
+                <a href="/email/compose" class="btn btn-primary">
+                    <i class="fa fa-pencil"></i> 去写信
+                </a>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-cog"></i> 更多操作
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <!--有了单独的刷新按钮，这个刷新按钮弃用-->
+                    <!--<li><a class="dropdown-item" href="#"><i class="fa fa-refresh"></i> 刷新</a></li>--> 
+                    <li><a class="dropdown-item" href="#"><i class="fa fa-check-square-o"></i> 全部标记为已读</a></li>
+                    <li><a class="dropdown-item" href="#"><i class="fa fa-trash"></i> 清空收件箱</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Filters -->
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <form class="d-flex" role="search">
+                <input class="form-control me-2" type="search" placeholder="搜索邮件" aria-label="Search">
+                <button class="btn btn-outline-success" type="submit">搜索</button>
+            </form>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <span class="text-muted" id="email-count">{{ len(emails) }} 封邮件</span>
+            <button type="button" class="btn btn-sm btn-outline-primary ms-2" id="manual-refresh" title="手动刷新">
+                <i class="fa fa-refresh"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Email List -->
+    <div class="table-responsive">
+        <table class="table table-striped table-hover" id="email-list">
+            <thead>
+                <tr>
+                    <th scope="col" style="width: 5%"><input type="checkbox" id="select-all"></th>
+                    <th scope="col" style="width: 25%">发件人</th>
+                    <th scope="col" style="width: 40%">主题</th>
+                    <th scope="col" style="width: 20%">日期</th>
+                    <th scope="col" style="width: 10%">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if emails %}
+                    {% for email in emails %}
+                        <tr class="{% if not email.is_read %}table-info{% end %}{% if email.is_important %} bg-warning bg-opacity-25{% end %}">
+                            <td><input type="checkbox" class="email-checkbox" value="{{ email.id }}"></td>
+                            <td>
+                                {{ email.sender_name if email.sender_name else email.sender_email }}
+                            </td>
+                            <td>
+                                <a href="/email/view/{{ email.id }}" class="text-decoration-none{% if not email.is_read %} fw-bold{% end %}">
+                                    {{ email.subject or '(无主题)' }}
+                                    {% if email.has_attachments %}<i class="fa fa-paperclip ml-1 text-muted"></i>{% end %}
+                                    {% if email.is_important %}<i class="fa fa-star ml-1 text-warning"></i>{% end %}
+                                </a>
+                            </td>
+                            <td>{{ email.created_at.strftime('%Y-%m-%d %H:%M') if email.created_at else '' }}</td>
+                            <td>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <form action="/email/mark-as-important/{{ email.id }}" method="post" style="display: inline;">
+                                    <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+                                    <button type="submit" class="btn btn-outline-warning btn-sm" title="标记为重要">
+                                        <i class="fa fa-star-o"></i>
+                                    </button>
+                                </form>
+                                <form action="/email/delete/{{ email.id }}" method="post" style="display: inline;">
+                                    <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" title="删除">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                        </tr>
+                    {% end %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5">
+                            <i class="fa fa-inbox fa-5x text-muted mb-3"></i>
+                            <h5>收件箱是空的</h5>
+                            <p class="text-muted">等待，也是一种人生</p>
+                            <!--<a href="/email/compose" class="btn btn-primary">去写信</a>-->
+                        </td>
+                    </tr>
+                {% end %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+        <nav aria-label="Email pagination">
+            <ul class="pagination justify-content-center">
+                <li class="page-item{% if current_page == 1 %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page - 1 }}" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+                {% for page in range(1, total_pages + 1) %}
+                    <li class="page-item{% if current_page == page %} active{% end %}">
+                        <a class="page-link" href="?page={{ page }}">{{ page }}</a>
+                    </li>
+                {% end %}
+                <li class="page-item{% if current_page == total_pages %} disabled{% end %}">
+                    <a class="page-link" href="?page={{ current_page + 1 }}" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    {% end %}
+{% end %}
+
+{% block scripts %}
+    <script>
+        $(document).ready(function() {
+            // Select all checkboxes
+            $('#select-all').click(function() {
+                $('.email-checkbox').prop('checked', this.checked);
+            });
+
+            // AJAX refresh function
+            function refreshEmails() {
+                // Check if current page is email-related
+                const currentPath = window.location.pathname;
+                if (!currentPath.includes('/email/inbox')) {
+                    return;
+                }
+
+                $.ajax({
+                    url: '/api/emails?action=latest&folder=inbox',
+                    type: 'GET',
+                    success: function(response) {
+                        if (response.success) {
+                            const data = response.data;
+                            
+                            // Update email count
+                            $('#email-count').text(data.count + ' 封邮件');
+                            
+                            // Update email list
+                            updateEmailTable(data.emails);
+
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('Failed to refresh emails:', error);
+                    }
+                });
+            }
+
+            // Update email table function
+            function updateEmailTable(emails) {
+                const tbody = $('#email-list tbody');
+                let hasNewEmails = false;
+                
+                // Check if we have existing emails
+                const existingEmails = tbody.find('tr').not('.no-emails-row');
+                const existingEmailIds = existingEmails.map(function() {
+                    return $(this).find('.email-checkbox').val();
+                }).get();
+
+                // Clear all rows, including empty state
+                tbody.empty();
+                
+                if (emails.length === 0) {
+                    // Show empty state
+                    tbody.html(`
+                        <tr class="no-emails-row">
+                            <td colspan="5" class="text-center py-5">
+                                <i class="fa fa-inbox fa-5x text-muted mb-3"></i>
+                                <h5>收件箱是空的</h5>
+                                <p class="text-muted">等待，也是一种人生</p>
+                            </td>
+                        </tr>
+                    `);
+                } else {
+                    // Add new emails
+                    emails.forEach(function(email) {
+                        // Check if this is a new email
+                        if (!existingEmailIds.includes(email.id.toString())) {
+                            hasNewEmails = true;
+                        }
+
+                        // Format date
+                        let date = '';
+                        if (email.created_at) {
+                            const dateObj = new Date(email.created_at);
+                            date = dateObj.toLocaleString('zh-CN', {
+                                year: 'numeric',
+                                month: '2-digit',
+                                day: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            });
+                        }
+
+                        // Create email row
+                        const row = $('<tr>');
+                        
+                        // Highlight unread emails
+                        if (!email.is_read) {
+                            row.addClass('table-info');
+                        }
+
+                        row.html(`
+                            <td><input type="checkbox" class="email-checkbox" value="${email.id}"></td>
+                            <td>
+                                ${email.sender_name || email.sender_email}
+                            </td>
+                            <td>
+                                <a href="/email/view/${email.id}" class="text-decoration-none${!email.is_read ? ' fw-bold' : ''}">
+                                    ${email.subject || '(无主题)'}
+                                    ${email.has_attachments ? '<i class="fa fa-paperclip ml-1 text-muted"></i>' : ''}
+                                    ${email.is_important ? '<i class="fa fa-star ml-1 text-warning"></i>' : ''}
+                                </a>
+                            </td>
+                            <td>${date}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <form action="/email/${email.is_important ? 'mark-as-not-important' : 'mark-as-important'}/${email.id}" method="post" style="display: inline;">
+                                        <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+                                        <button type="submit" class="btn btn-outline-warning btn-sm" title="${email.is_important ? '取消标记为重要' : '标记为重要'}">
+                                            <i class="fa fa-${email.is_important ? 'star' : 'star-o'}"></i>
+                                        </button>
+                                    </form>
+                                    <form action="/email/delete/${email.id}" method="post" style="display: inline;">
+                                        <input type="hidden" name="_xsrf" value="{{ handler.xsrf_token }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="删除">
+                                            <i class="fa fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        `);
+                        
+                        tbody.append(row);
+                    });
+
+                    // Show new emails notification if needed
+                    if (hasNewEmails) {
+                        showNewEmailsNotification();
+                    }
+                }
+            }
+
+            // Show new emails notification
+            function showNewEmailsNotification() {
+                // Create notification if it doesn't exist
+                let notification = $('#new-emails-notification');
+                if (notification.length === 0) {
+                    notification = $(
+                        `<div id="new-emails-notification" class="fixed-top alert alert-success alert-dismissible fade show mt-4 ms-auto me-4" style="width: 300px; z-index: 1050;">
+                            <i class="fa fa-bell"></i> 您有新邮件！
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>`
+                    );
+                    $('body').append(notification);
+                }
+                
+                // Show notification
+                notification.show();
+                
+                // Hide after 5 seconds
+                setTimeout(function() {
+                    notification.fadeOut(500, function() {
+                        notification.remove();
+                    });
+                }, 5000);
+            }
+
+            // Manual refresh button
+            $('#manual-refresh').click(function() {
+                // Show loading state
+                $(this).html('<i class="fa fa-spinner fa-spin"></i>');
+                refreshEmails();
+                // Reset button after 1 second
+                setTimeout(() => {
+                    $(this).html('<i class="fa fa-refresh"></i>');
+                }, 1000);
+            });
+
+            // Get CSRF token from cookie
+            function getCsrfToken() {
+                const cookies = document.cookie.split(';');
+                for (let cookie of cookies) {
+                    const [name, value] = cookie.trim().split('=');
+                    if (name === '_xsrf') {
+                        return value;
+                    }
+                }
+                return '';
+            }
+
+            // Mark all as read button
+            $('a.dropdown-item:contains("全部标记为已读")').click(function(e) {
+                e.preventDefault();
+                
+                if (confirm('确定要将所有邮件标记为已读吗？')) {
+                    $.ajax({
+                        url: '/email/mark-all-as-read',
+                        type: 'POST',
+                        beforeSend: function(xhr) {
+                            xhr.setRequestHeader('X-XSRFToken', getCsrfToken());
+                        },
+                        data: { folder: 'inbox', _xsrf: getCsrfToken() },
+                        success: function(response) {
+                            if (response.success) {
+                                // Show success message
+                                alert(response.message);
+                                // Refresh emails to update UI
+                                refreshEmails();
+                            } else {
+                                alert('标记失败：' + response.error);
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            console.error('Failed to mark all emails as read:', error);
+                            alert('标记失败，请稍后重试');
+                        }
+                    });
+                }
+            });
+
+            // Empty inbox button
+            $('a.dropdown-item:contains("清空收件箱")').click(function(e) {
+                e.preventDefault();
+                
+                if (confirm('确定要清空收件箱吗？此操作不可恢复。')) {
+                    $.ajax({
+                        url: '/email/empty-inbox',
+                        type: 'POST',
+                        beforeSend: function(xhr) {
+                            xhr.setRequestHeader('X-XSRFToken', getCsrfToken());
+                        },
+                        data: { folder: 'inbox', _xsrf: getCsrfToken() },
+                        success: function(response) {
+                            if (response.success) {
+                                // Show success message
+                                alert(response.message);
+                                // Refresh emails to update UI
+                                refreshEmails();
+                            } else {
+                                alert('清空失败：' + response.error);
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            console.error('Failed to empty inbox:', error);
+                            alert('清空失败，请稍后重试');
+                        }
+                    });
+                }
+            });
+
+            // Set interval for automatic refresh (every 5 seconds)
+            setInterval(refreshEmails, 5000);
+        });
+    </script>
+{% end %}
